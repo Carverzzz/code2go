@@ -1,0 +1,11 @@
+{
+  "name": "code2go",
+  "version": "0.3.0",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "repository": "github:Carverzzz/code2go",
+  "type": "module",
+  "description": "Tag a conversation in any agent, get a link, and let another agent carry on.",
+  "scripts": { "start": "node server/index.mjs", "test": "node --test --test-timeout=30000 \"test/*.test.mjs\"" },
+  "engines": { "node": ">=20" }
+}

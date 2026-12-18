@@ -1,0 +1,14 @@
+Code2go
+
+Required Notice: Copyright (c) 2026 The Code2go authors (https://github.com/Carverzzz/code2go)
+
+Code2go is licensed under the PolyForm Noncommercial License 1.0.0; see LICENSE.md.
+You may use, change and share it for any noncommercial purpose. Commercial use
+needs a separate licence from the authors: open an issue on the repository.
+
+Third-party material
+
+public/mono-400.ttf and public/mono-700.ttf are a subset of JetBrains Mono,
+Copyright 2020 The JetBrains Mono Project Authors. server/glyphs.json.gz holds
+outlines derived from Noto Sans SC, Copyright 2014-2021 Adobe. Both are licensed
+under the SIL Open Font License 1.1; see type/OFL.txt.
