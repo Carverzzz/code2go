@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import zlib from 'node:zlib'
 import { type, compose, svg, measure } from '../public/type.js'
 import { md, esc } from './md.mjs'
-import { size, num, STATE, KIND, shareName, strip, near, outline } from './text.mjs'
+import { size, num, STATE, KIND, shareName, strip, near, outline, tagged } from './text.mjs'
 import { partName } from '../cli/code2go.mjs'
 import { COPY, fill } from './words.mjs'
 
@@ -187,7 +187,7 @@ export function viewer({ b, id, origin, lang, expires, extras = {}, versions = [
   const states = ['current', 'spare', 'source', 'old', 'temp'].filter((s) => b.files.some((f) => f.card?.state === s)), later = Object.entries(extras).filter(([k]) => /^X/.test(k)), paste = b.kind === 'paste', msgs = b.log.filter((e) => e.r === 'u' || e.r === 'a').length, line = strip(b, { extras, versions, last }), marks = new Map(line.f.map((f) => [f.id, f.i])), first = b.source.first ? dated(b.source.first, lang) : ''
   const head = title(b.title), facts = [part ? `<b class="tag">${fill(v.version, { v: b.part.v })}</b>${part.name ? `${esc(part.name)}, ` : ''}${partName(part, z)}` : '', esc(b.source.agent || ''), esc(b.machine.name || ''), first, example ? v.forever : fill(v.expires, { d: day })].filter(Boolean)
   return shell({
-    lang, v: ver, account, cls: `proj${b.files.length ? '' : ' solo'}`, robots: !example, title: b.title, desc: b.gist || c.desc, head: `<link rel="alternate" type="text/markdown" href="${url}.md">`, body: `<main${/--head: \d+/.test(head) ? ` style="${head.match(/--head: \d+/)[0]}"` : ''} data-cap="${J({ id, url, title: b.title, gist: b.gist || '', owner: b.owner, machine: b.machine.name, example: !!example, v: b.part?.v || '1', t: { ...v, line: undefined } })}">
+    lang, v: ver, account, cls: `proj${b.files.length ? '' : ' solo'}`, robots: !example, title: b.title, desc: b.gist || c.desc, head: `<link rel="alternate" type="text/markdown" href="${url}.md">`, body: `<main${/--head: \d+/.test(head) ? ` style="${head.match(/--head: \d+/)[0]}"` : ''} data-cap="${J({ id, url, title: b.title, gist: b.gist || '', say: tagged(b), owner: b.owner, machine: b.machine.name, example: !!example, v: b.part?.v || '1', t: { ...v, line: undefined } })}">
 <header class="top">${head}${b.gist ? `<p class="gist">${esc(b.gist)}</p>` : ''}<p class="facts">${facts.join(' <i>•</i> ')}</p></header>
 ${b.log.length > 1 ? drawer(line, v.line, { attrs: ` data-pics="${base}/p" data-stamp="${stamp(b)}"` }) : ''}
 <section class="brief" id="brief"><h2>${v.brief}</h2><div class="text md">${b.box ? `<p class="boxed"><b>${b.box.mode === 'task' ? v.boxTask : v.boxSealed}</b> ${b.box.mode === 'task' ? v.boxTaskText : v.boxSealedText}</p>${b.box.about && b.box.about !== b.gist ? `<p>${esc(b.box.about)}</p>` : ''}` : ''}${b.brief ? md(b.brief, 3) : b.box ? '' : `<p class="dim">${part ? v.noBriefPart : v.noBrief}</p>`}${b.note ? `<p class="remark"><span>${v.note}</span><br>${esc(b.note)}</p>` : ''}<button type="button" class="fold" data-more-text="${v.more}" data-less-text="${v.less}" hidden>${v.more}</button></div>

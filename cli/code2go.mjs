@@ -16,7 +16,7 @@ import readline from 'node:readline'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
-export const VERSION = '0.3.1'
+export const VERSION = '0.3.2'
 const SERVED_FROM = '__CODE2GO_SERVER__' // replaced with the address this file is downloaded from
 const HOME = os.homedir()
 const ROOT = process.env.CODE2GO_HOME || path.join(HOME, '.code2go')
@@ -844,6 +844,8 @@ The program only recognises things with a fixed shape; everything else depends o
 }
 
 // ---------------------------------------------------------------- push: weigh it, trim it, send it
+/** The sentence as it is passed on: a few words in front say where it comes from, in the language of the sentence. */
+export const tagged = (b) => (b.gist ? `${/[\u4e00-\u9fff]/.test(b.gist) ? (b.box ? 'Code2go 黑盒：' : 'Code2go 总结：') : b.box ? 'Code2go black box: ' : 'Code2go summary: '}${b.gist}` : '')
 /** The opening sentence of a text, for when nobody wrote one. */
 const firstSentence = (t) => oneLine((String(t).split('\n').map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/[*_`]/g, '').trim()).find((l) => l && !/^[#>|]/.test(l)) || '').split(/(?<=[。！？!?])|(?<=\.)\s/)[0], 160)
 export function assemble(dir, opt = {}) {
@@ -933,7 +935,7 @@ async function push(dir, opt) {
   fs.rmSync(dir, { recursive: true, force: true }); const hidden = hid ? hid.found.reduce((a, f) => a + f.n, 0) : 0
   const removed = Object.entries(b.removed || {}).map(([k, n]) => `${k} ×${n}`).join(', '), n = (f) => b.files.filter(f).length, shared = n((f) => f.share)
   const part = b.part && (!b.part.whole || (meta.v || '1') !== '1') ? [`版本 ${meta.v || 1}，${b.part.name ? `${b.part.name}，` : ''}${partName(b.part, true)}`, `Version ${meta.v || 1}, ${b.part.name ? `${b.part.name}, ` : ''}${partName(b.part, false).toLowerCase()}`] : null
-  return L(`${url}${b.gist ? `\n${b.gist}` : ''}
+  return L(`${url}${b.gist ? `\n${tagged(b)}` : ''}
 
 ${b.title}${part ? `\n  ${part[0]}` : ''}
   对话   ${b.stats.users} 条用户消息，${num(b.stats.words)} 字，全文
@@ -941,7 +943,7 @@ ${b.title}${part ? `\n  ${part[0]}` : ''}
   文件   ${n((f) => f.card)} 张索引卡，${Object.keys(b.previews).length} 张小预览，${n((f) => f.text != null)} 个文字文件全文${shared ? `，${shared} 个在共用盘上，对方连着就能直接打开` : ''}
   大小   ${opt.local ? '没有上传' : `传出 ${size(gz.length)}（上限 ${size(LIMIT.link)}）`}，原件 ${size(b.stats.stay)} 留在「${b.machine.name}」${boxed ? `\n  黑盒   ${boxed.mode === 'task' ? '只给必要信息' : '只能提问'}：${boxed.turns} 轮对话、${boxed.steps} 个步骤、${boxed.left} 个文件没有上传。有人提问而黑盒答不了时，运行 code2go requests 查看` : ''}${removed ? `\n  已去除 ${removed}` : ''}${hid ? `\n  隐去   ${[hide.mine ? `用户的 ${hid.said} 条消息` : '', hidden ? `${hidden} 处内容` : '', hid.held.length ? `${hid.held.length} 个文件` : ''].filter(Boolean).join('，') || '没有找到要隐去的'}。对照表只留在这台电脑上：${path.join(capDir(id), 'hidden.json')}` : ''}${b.owner.contact ? '' : '\n  还没留联系方式，别人想要原件时找不到你：code2go setup --contact 你的邮箱'}${warn.map((x) => `\n  注意   ${x}`).join('')}
 ${opt.local ? '\n只在这台电脑上有效。' : `\n${new Date(meta.expires).toLocaleDateString('zh-CN')} 过期。撤回：code2go delete ${id}${space ? `\n已放进 ${opt.team} 的项目库` : ''}`}
-${b.gist ? '发给别人时，把最上面两行（链接和那一句话）一起发。\n' : ''}在另一个 agent 里说：@code2go ${url}${opt.local || !b.part?.whole ? '' : '\n只想给到某一步：打开链接，在时间线上点那一步，会得到另一个链接。'}`, `${url}${b.gist ? `\n${b.gist}` : ''}
+${b.gist ? '发给别人时，把最上面两行（链接和那一句话）一起发。\n' : ''}在另一个 agent 里说：@code2go ${url}${opt.local || !b.part?.whole ? '' : '\n只想给到某一步：打开链接，在时间线上点那一步，会得到另一个链接。'}`, `${url}${b.gist ? `\n${tagged(b)}` : ''}
 
 ${b.title}${part ? `\n  ${part[1]}` : ''}
   Words    ${b.stats.users} user messages, ${num(b.stats.words)} characters, in full

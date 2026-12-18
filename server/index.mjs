@@ -79,7 +79,7 @@ async function mcp(req, res) {
   try {
     if (m.params.name === 'create_handoff') {
       allow(req, 'create', 30, 864e5); if (!String(a.brief || '').trim()) return say('The brief is empty.', true)
-      const lang = /[一-鿿]/.test(a.brief) ? 'zh' : 'en', c = store.clean(text.fromPaste({ title: a.title, brief: String(a.brief), gist: a.summary || text.opening(String(a.brief)), text: '', lang })), r = await store.save(c), gist = c.gist
+      const lang = /[一-鿿]/.test(a.brief) ? 'zh' : 'en', c = store.clean(text.fromPaste({ title: a.title, brief: String(a.brief), gist: a.summary || text.opening(String(a.brief)), text: '', lang })), r = await store.save(c), gist = text.tagged(c)
       return say(`${at}/c/${r.id}${gist ? `\n${gist}` : ''}\n\nGive the user ${gist ? 'those two lines together: the link and the sentence' : 'this link'}. It expires in 7 days. In the other agent they can say: @code2go ${at}/c/${r.id}`)
     }
     const id = linkId(a.link), { b, extras } = await found(req, id), url = `${at}/c/${id}`
@@ -139,7 +139,7 @@ async function route(req, res) {
     if (rest === '/summary.json') { // one card in someone's library; what is waiting is for the owner only
       let waiting = 0; if (bearer(req)) try { waiting = (await store.asks(id, bearer(req))).filter((a) => a.state === 'waiting').length } catch {}
       const cover = b.files.find((f) => b.previews[f.id] && f.card?.state === 'current') || b.files.find((f) => b.previews[f.id])
-      return json(req, res, 200, { title: b.title, gist: b.gist || '', agent: b.source.agent, machine: b.machine.name, owner: b.owner.name, talk: b.log.filter((e) => e.r === 'u' || e.r === 'a').length, files: b.files.length, created: b.created, expires, turns: b.stats.users, steps: b.stats.steps, line: text.outline(b), v: b.part?.v || '1', part: b.part && !b.part.whole ? { ...b.part, i: undefined } : null, versions: versions.filter((x) => x.id).length, preview: cover ? `${cover.id}?${pages.stamp(b)}` : null, kind: b.files[0]?.kind || 'text', waiting })
+      return json(req, res, 200, { title: b.title, gist: b.gist || '', say: text.tagged(b), agent: b.source.agent, machine: b.machine.name, owner: b.owner.name, talk: b.log.filter((e) => e.r === 'u' || e.r === 'a').length, files: b.files.length, created: b.created, expires, turns: b.stats.users, steps: b.stats.steps, line: text.outline(b), v: b.part?.v || '1', part: b.part && !b.part.whole ? { ...b.part, i: undefined } : null, versions: versions.filter((x) => x.id).length, preview: cover ? `${cover.id}?${pages.stamp(b)}` : null, kind: b.files[0]?.kind || 'text', waiting })
     }
     if ((k = rest.match(/^\/r\/([1-9A-HJ-NP-Za-km-z]{12})(\.md|\.json)?$/))) {
       const q = await store.request(id, k[1]); if (k[2] === '.json') return json(req, res, 200, { title: b.title, file: q.f ? { id: q.f.id, name: q.f.name, path: q.f.path, size: q.f.size, sha: q.f.sha, mtime: q.f.mtime } : null, want: q.a.want || '', from: q.a.from, note: q.a.note, state: q.a.state, machine: b.machine, drop: b.drop })

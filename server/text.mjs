@@ -138,6 +138,8 @@ ${T('给人看的网页', 'The page for people')}: ${page}
 `
 }
 
+/** The sentence as it is passed on: a few words in front say where it comes from, in the language of the sentence. */
+export const tagged = (b) => (b.gist ? `${/[\u4e00-\u9fff]/.test(b.gist) ? (b.box ? 'Code2go 黑盒：' : 'Code2go 总结：') : b.box ? 'Code2go black box: ' : 'Code2go summary: '}${b.gist}` : '')
 /** The opening sentence of a text, for when nobody wrote a summary. */
 export const opening = (t) => (String(t).split('\n').map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/[*_`]/g, '').trim()).find((l) => l && !/^[#>|]/.test(l)) || '').split(/(?<=[。！？!?])|(?<=\.)\s/)[0].replace(/\s+/g, ' ').trim().slice(0, 160)
 /** Text copied out of a web chat. Splits it into turns where the site left its speaker labels in. */
