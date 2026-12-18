@@ -55,7 +55,7 @@ const portion = (x, n) => { const y = x && typeof x === 'object' ? x : {}, i = l
 export function clean(b) {
   if (!b || typeof b !== 'object' || b.v !== 1 || !Array.isArray(b.log)) throw new Problem(400, '内容格式不对', 'Not a Code2go capsule')
   const out = {
-    v: 1, kind: b.kind === 'paste' ? 'paste' : 'session', lang: b.lang === 'zh' ? 'zh' : 'en', title: str(b.title, 160) || 'Untitled', brief: str(b.brief, 40_000), note: str(b.note, 4000), created: Date.now(),
+    v: 1, kind: b.kind === 'paste' ? 'paste' : 'session', lang: b.lang === 'zh' ? 'zh' : 'en', title: str(b.title, 160) || 'Untitled', gist: str(b.gist, 300).replace(/\s+/g, ' ').trim(), brief: str(b.brief, 40_000), note: str(b.note, 4000), created: Date.now(),
     source: { agent: str(b.source?.agent, 60), session: str(b.source?.session, 120), transcript: str(b.source?.transcript, 1000), cwd: str(b.source?.cwd, 1000), first: when(b.source?.first), last: when(b.source?.last) },
     machine: { id: str(b.machine?.id, 60), name: str(b.machine?.name, 120), os: str(b.machine?.os, 80) }, owner: { name: str(b.owner?.name, 120), contact: str(b.owner?.contact, 200) }, drop: b.drop && typeof b.drop === 'object' ? { name: str(b.drop.name, 200), url: /^(?:smb|afp|nfs):\/\/[^\s"<>]+$/.test(b.drop.url || '') ? str(b.drop.url, 1500) : '', drive: /^https:\/\/[^\s"<>]+$/.test(b.drop.drive || '') ? str(b.drop.drive, 1500) : '' } : null,
     stats: Object.fromEntries(['users', 'words', 'steps', 'subagents', 'compactions', 'files', 'stay', 'sent'].map((k) => [k, int(b.stats?.[k])])),

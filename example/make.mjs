@@ -93,6 +93,8 @@ const T = {
     ],
     brief: `# 不用胶的书架榫接
 
+> 2.4 米白橡书架的免胶接头，定了第三版带楔子的斜接，60 kg 下接缝只开 0.2 mm；下一步开料试装，表面处理还没定。
+
 **目标**：做一个 2.4 米宽的白橡书架。电梯只能进 1.5 米以内的东西，所以横梁分两段，到家再接。
 
 **硬性要求**
@@ -171,6 +173,8 @@ const T = {
       ['a', 'Back to how it was, with nothing at the back. What counts now: the third joint, the cut list and the model of the whole shelf.\n\nThe shelf stands against a wall and is 390 mm deep. An ordinary book still has a hand’s width behind it, so it will not fall.']
     ],
     brief: `# A bookshelf joint without glue
+
+> A glue-free joint for a 2.4 m white oak bookshelf: the third design, a wedged scarf, opens 0.2 mm under 60 kg; next is cutting stock and a trial fit, and the finish is still undecided.
 
 **Goal**: a white oak bookshelf 2.4 m wide. The lift takes nothing over 1.5 m, so each rail is two halves joined at home.
 

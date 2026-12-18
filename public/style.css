@@ -205,6 +205,7 @@ body > footer p { display: flex; gap: 22px; margin-top: 34px; font-size: 13px }
 /* one project */
 .proj main { padding-bottom: 0 }
 .top { padding: 18px var(--edge) 13px }
+.gist { margin-top: 14px; max-width: 62ch; font-size: 17px; line-height: 1.45; text-wrap: pretty }
 .facts { margin-top: 12px; font-size: 13px; line-height: 1.6 }
 .facts i { font-style: normal; margin: 0 5px }
 .tag { background: var(--ink); color: #fff; padding: 2px 8px; margin-right: 10px }

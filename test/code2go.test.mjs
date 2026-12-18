@@ -396,3 +396,32 @@ test('a black box: nothing of the work is uploaded, it answers only from what th
   for (const x of ['MOONSHOT', 'login.js', 'port 8080', 'export const']) assert.ok(!s2.includes(x), `${x} must not be given out`); assert.match(s2, /This is a black box/); assert.equal(JSON.parse(await hold(i2)).files.length, 0); assert.equal((await ask(i2, 'port?')).a, 'It listens on port 8080.')
   assert.match(await bad(h, 'push', (await h('prepare', '--session', file, '--box', 'sealed')).match(/review "([^"]+)"/)[1], '--local'), /box\.json is missing|cannot stay on this computer/)
 })
+
+test('a link goes out with one sentence: the agent writes it, it shows wherever the link does, it is hidden like the rest, and it can be left out', async () => {
+  const G = path.join(TMP, 'homeG'), W = path.join(TMP, 'wg'); fs.mkdirSync(W); const rows = [], put = (o) => rows.push(JSON.stringify({ timestamp: new Date(Date.parse('2026-12-09T00:00:00Z') + rows.length * 60_000).toISOString(), cwd: W, ...o }))
+  const u = (x) => put({ type: 'user', message: { role: 'user', content: x } }), a = (x) => put({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: x }] } })
+  u('Plan the kiln'); a('Planned.'); u('Make it gas fired, and mail kim@kiln.example'); a('Gas it is.'); u('@code2go'); const file = path.join(TMP, 'sg.jsonl'); fs.writeFileSync(file, rows.join('\n'))
+  const g = (...x) => cli(G, ...x); await g('setup', '--server', AT, '--name', 'Gia', '--lang', 'en')
+  const draft = async (brief, ...more) => { const o = await g('prepare', '--session', file, ...more), dir = o.match(/(?:push|review) "([^"]+)"/)[1]; fs.writeFileSync(path.join(dir, 'brief.md'), brief); fs.writeFileSync(path.join(dir, 'cards.json'), '[]'); return [dir, o] }
+  const SAY = 'A gas kiln for the studio: the burner layout is settled, the flue is still open.'
+  const [d1, order] = await draft(`# The kiln\n\n> ${SAY}\n\n**Goal**: fire to cone 10. More follows.`); assert.match(order, /Second line: `> one sentence`/, 'the agent is asked for it')
+  const out = await g('push', d1), [url, second] = out.split('\n'); assert.match(url, /^http\S+\/c\/\w{12}$/); assert.equal(second, SAY, 'the sentence sits right under the link')
+  const page = await (await fetch(url, { headers: browser })).text(), md = await (await fetch(url + '.md')).text(), sum = await (await fetch(url + '/summary.json')).json()
+  assert.ok(page.includes(`<p class="gist">${SAY}</p>`), 'on the page'); assert.ok(page.includes(`<meta property="og:description" content="${SAY}">`), 'in the preview a chat app draws'); assert.match(page, /noindex/, 'and the page still stays out of search engines')
+  assert.ok(md.startsWith(`# The kiln\n\n${SAY}\n`), 'at the top of what an agent reads'); assert.ok(!/^> A gas kiln/m.test(md.split('## Brief')[1]), 'and not twice in the brief'); assert.equal(sum.gist, SAY); assert.ok((await g('list')).includes(`${url}\n  ${SAY}`))
+  assert.match(await cli(B, 'open', url), /^# The kiln\nA gas kiln for the studio/, 'whoever picks it up sees it first')
+
+  const part = (await g('version', url, '--to', '1')).match(/http\S+\/c\/\w{12}/)[0], early = await (await fetch(part, { headers: browser })).text(); assert.ok(!early.includes('class="gist"') && !early.includes('flue'), 'a part cut out later does not carry a sentence written knowing the end')
+
+  const [d2] = await draft('# The kiln\n\n**Goal**: fire to cone 10. Then glaze tests.\n\nMore.'); assert.equal((await g('push', d2)).split('\n')[1], 'Goal: fire to cone 10.', 'nobody wrote one: the opening sentence of the brief stands in')
+  const [d3] = await draft(`# The kiln\n\n> ${SAY}\n\nGoal.`), bare = await g('push', d3, '--no-summary'), u3 = bare.split('\n')[0]; assert.equal(bare.split('\n')[1], '', 'asked for the bare link'); assert.ok(!(await (await fetch(u3, { headers: browser })).text()).includes('class="gist"'))
+
+  const [d4] = await draft('# The kiln\n\n> A gas kiln; ask kim@kiln.example about the flue.\n\nGoal.', '--hide', 'sensitive'); fs.writeFileSync(path.join(d4, 'hide.json'), '{}'); assert.match(await g('review', d4), /email/); assert.ok(fs.readFileSync(path.join(d4, 'after.md'), 'utf8').includes('> A gas kiln; ask [email 1] about the flue.'), 'the owner reads the sentence in the review')
+  const hid = await g('push', d4); assert.equal(hid.split('\n')[1], 'A gas kiln; ask [email 1] about the flue.', 'what is hidden is hidden in the sentence too'); assert.ok(!(await (await fetch(hid.split('\n')[0] + '/bundle.json')).text()).includes('kim@kiln.example'))
+
+  const [d5] = await draft('# The kiln', '--box', 'sealed'); fs.writeFileSync(path.join(d5, 'box.json'), JSON.stringify({ pack: 'It is gas fired.', about: 'Ask about the studio kiln.' })); assert.match(await g('review', d5), /the sentence sent with the link "Ask about the studio kiln\."/)
+  const boxed = await g('push', d5), bp = await (await fetch(boxed.split('\n')[0], { headers: browser })).text(); assert.equal(boxed.split('\n')[1], 'Ask about the studio kiln.', 'a sealed box says only the line its owner chose'); assert.ok(bp.includes('<p class="gist">Ask about the studio kiln.</p>')); assert.ok(!bp.split('<section class="brief"')[1].split('</section>')[0].includes('Ask about the studio kiln.'), 'under the title, and not a second time in the brief'); assert.ok(!bp.includes('Planned'))
+
+  const rpc = async (params) => (await (await post('/mcp', { jsonrpc: '2.0', id: 1, method: 'tools/call', params })).json()).result.content[0].text
+  const m1 = await rpc({ name: 'create_handoff', arguments: { title: 'Kiln', summary: 'A kiln, half planned.', brief: 'Goal: cone 10. Next: flue.' } }); assert.match(m1, /^http\S+\nA kiln, half planned\.\n/); assert.match(await rpc({ name: 'create_handoff', arguments: { title: 'Kiln', brief: 'Goal: cone 10. Next: flue.' } }), /^http\S+\nGoal: cone 10\.\n/)
+})

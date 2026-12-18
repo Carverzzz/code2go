@@ -12,13 +12,15 @@ The tool is \`~/.code2go/bin/code2go\`. Speak to the user in their language.
 
 1. Run \`~/.code2go/bin/code2go prepare\`. It reads this conversation and prints what to write.
 2. Write the two files it names, \`brief.md\` and \`cards.json\`. You did this work, so you are the one who knows which file is current, which number matters and what was dropped.
+   - The second line of \`brief.md\` is one sentence for people: what this is and where it stands. It is sent next to the link, so it must make sense alone and hold nothing private.
    - Look at the preview images it lists before describing them.
    - Copy numbers exactly. Write "unconfirmed" instead of guessing.
    - Where the user changed their mind, say what holds now.
 3. Run the \`push\` command it printed.
    - "@code2go local", or the user wants it to stay on this computer: add \`--local\`. Nothing is uploaded.
    - The user names a company or team to share it with: add \`--team "name"\`.
-4. Give the user the link, the sizes and the expiry date, in two or three lines. Add that on the page they can press any point of the timeline to get another link that stops there.
+4. Give the user the link with the one-sentence summary under it, exactly as \`push\` printed those two lines, in a block of their own so both can be copied and passed on together. Then the sizes and the expiry date in a line or two, and that on the page they can press any point of the timeline to get another link that stops there.
+   - The user wants the bare link: add \`--no-summary\` to \`push\`.
 
 **Only part of it.** The user wants to leave out later work, or hand over only a stretch, as in "@code2go up to before the second design". Run \`~/.code2go/bin/code2go timeline\` to see every turn, pick the last turn that belongs, and say in one line where you will stop; ask if it is unclear which one they mean. Then run \`prepare --to 6\` instead of plain \`prepare\`. Turn 6 is included; add \`--from 3\` to start later. Later messages and files are left out and edited files go back to how they stood then, so write the brief and the cards as if nothing had happened after that turn, and do not hint that anything did.
 
