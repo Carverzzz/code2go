@@ -16,7 +16,7 @@ import readline from 'node:readline'
 import { spawnSync } from 'node:child_process'
 import { pathToFileURL } from 'node:url'
 
-export const VERSION = '0.3.2'
+export const VERSION = '0.3.3'
 const SERVED_FROM = '__CODE2GO_SERVER__' // replaced with the address this file is downloaded from
 const HOME = os.homedir()
 const ROOT = process.env.CODE2GO_HOME || path.join(HOME, '.code2go')
@@ -844,8 +844,8 @@ The program only recognises things with a fixed shape; everything else depends o
 }
 
 // ---------------------------------------------------------------- push: weigh it, trim it, send it
-/** The sentence as it is passed on: a few words in front say where it comes from, in the language of the sentence. */
-export const tagged = (b) => (b.gist ? `${/[\u4e00-\u9fff]/.test(b.gist) ? (b.box ? 'Code2go 黑盒：' : 'Code2go 总结：') : b.box ? 'Code2go black box: ' : 'Code2go summary: '}${b.gist}` : '')
+/** The sentence as it is passed on: a few words in front say where it comes from. Their language is the one the user chose, English unless they chose otherwise; it is not guessed from the sentence. */
+export const tagged = (b, lang = b.lang) => (b.gist ? `${lang === 'zh' ? (b.box ? 'Code2go 黑盒：' : 'Code2go 总结：') : b.box ? 'Code2go black box: ' : 'Code2go summary: '}${b.gist}` : '')
 /** The opening sentence of a text, for when nobody wrote one. */
 const firstSentence = (t) => oneLine((String(t).split('\n').map((l) => l.replace(/^\s*(?:[-*+]|\d+[.)])\s+/, '').replace(/[*_`]/g, '').trim()).find((l) => l && !/^[#>|]/.test(l)) || '').split(/(?<=[。！？!?])|(?<=\.)\s/)[0], 160)
 export function assemble(dir, opt = {}) {
@@ -935,7 +935,7 @@ async function push(dir, opt) {
   fs.rmSync(dir, { recursive: true, force: true }); const hidden = hid ? hid.found.reduce((a, f) => a + f.n, 0) : 0
   const removed = Object.entries(b.removed || {}).map(([k, n]) => `${k} ×${n}`).join(', '), n = (f) => b.files.filter(f).length, shared = n((f) => f.share)
   const part = b.part && (!b.part.whole || (meta.v || '1') !== '1') ? [`版本 ${meta.v || 1}，${b.part.name ? `${b.part.name}，` : ''}${partName(b.part, true)}`, `Version ${meta.v || 1}, ${b.part.name ? `${b.part.name}, ` : ''}${partName(b.part, false).toLowerCase()}`] : null
-  return L(`${url}${b.gist ? `\n${tagged(b)}` : ''}
+  return L(`${url}${b.gist ? `\n${tagged(b, ['zh', 'en'].includes(opt.lang) ? opt.lang : config().lang === 'zh' ? 'zh' : 'en')}` : ''}
 
 ${b.title}${part ? `\n  ${part[0]}` : ''}
   对话   ${b.stats.users} 条用户消息，${num(b.stats.words)} 字，全文
@@ -943,7 +943,7 @@ ${b.title}${part ? `\n  ${part[0]}` : ''}
   文件   ${n((f) => f.card)} 张索引卡，${Object.keys(b.previews).length} 张小预览，${n((f) => f.text != null)} 个文字文件全文${shared ? `，${shared} 个在共用盘上，对方连着就能直接打开` : ''}
   大小   ${opt.local ? '没有上传' : `传出 ${size(gz.length)}（上限 ${size(LIMIT.link)}）`}，原件 ${size(b.stats.stay)} 留在「${b.machine.name}」${boxed ? `\n  黑盒   ${boxed.mode === 'task' ? '只给必要信息' : '只能提问'}：${boxed.turns} 轮对话、${boxed.steps} 个步骤、${boxed.left} 个文件没有上传。有人提问而黑盒答不了时，运行 code2go requests 查看` : ''}${removed ? `\n  已去除 ${removed}` : ''}${hid ? `\n  隐去   ${[hide.mine ? `用户的 ${hid.said} 条消息` : '', hidden ? `${hidden} 处内容` : '', hid.held.length ? `${hid.held.length} 个文件` : ''].filter(Boolean).join('，') || '没有找到要隐去的'}。对照表只留在这台电脑上：${path.join(capDir(id), 'hidden.json')}` : ''}${b.owner.contact ? '' : '\n  还没留联系方式，别人想要原件时找不到你：code2go setup --contact 你的邮箱'}${warn.map((x) => `\n  注意   ${x}`).join('')}
 ${opt.local ? '\n只在这台电脑上有效。' : `\n${new Date(meta.expires).toLocaleDateString('zh-CN')} 过期。撤回：code2go delete ${id}${space ? `\n已放进 ${opt.team} 的项目库` : ''}`}
-${b.gist ? '发给别人时，把最上面两行（链接和那一句话）一起发。\n' : ''}在另一个 agent 里说：@code2go ${url}${opt.local || !b.part?.whole ? '' : '\n只想给到某一步：打开链接，在时间线上点那一步，会得到另一个链接。'}`, `${url}${b.gist ? `\n${tagged(b)}` : ''}
+${b.gist ? '发给别人时，把最上面两行（链接和那一句话）一起发。\n' : ''}在另一个 agent 里说：@code2go ${url}${opt.local || !b.part?.whole ? '' : '\n只想给到某一步：打开链接，在时间线上点那一步，会得到另一个链接。'}`, `${url}${b.gist ? `\n${tagged(b, ['zh', 'en'].includes(opt.lang) ? opt.lang : config().lang === 'zh' ? 'zh' : 'en')}` : ''}
 
 ${b.title}${part ? `\n  ${part[1]}` : ''}
   Words    ${b.stats.users} user messages, ${num(b.stats.words)} characters, in full
@@ -1268,7 +1268,7 @@ const TOOLS = [
   tool('ask_box', 'Ask a black box a question. Use when a hand-off says it is a black box, or when its owner held back what the work needs. One question at a time, saying what you are doing and why you need it. If it says the question went to the owner, call again later with the id it gave.', { link: S('The Code2go link'), question: S('The question'), id: S('To look up an earlier question instead of asking a new one') }, ['link']),
   tool('answer_question', 'For the owner of a black box: answer a question the box could not. list_requests shows them. Answer only with the user\'s agreement.', { link: S('The link of the box'), id: S('The question id'), answer: S('The answer'), remember: { type: 'boolean', description: 'Also add it to what the box may tell, so it answers this itself next time' } }, ['link', 'id', 'answer']),
   tool('review_handoff', 'Only when the draft holds things back: lists what will be hidden, without sending anything. Show the list to the user and push only after they agree.', { draft: S('The draft folder that prepare_handoff named') }, ['draft'], true),
-  tool('push_handoff', 'Second step: send the prepared draft and get the link. The result begins with the link and, under it, a one-sentence summary: give the user both together.', { draft: S('The draft folder that prepare_handoff named'), team: S('Also add it to this company\'s or team\'s library, by name. Only if the user named one'), local: { type: 'boolean', description: 'Keep it on this computer and upload nothing' }, name: S('A short name for this version, if the user gave one'), summary: { type: 'boolean', description: 'false to leave the one-sentence summary out. Only if the user asks for the bare link' } }, ['draft'])
+  tool('push_handoff', 'Second step: send the prepared draft and get the link. The result begins with the link and, under it, a one-sentence summary: give the user both together.', { draft: S('The draft folder that prepare_handoff named'), team: S('Also add it to this company\'s or team\'s library, by name. Only if the user named one'), local: { type: 'boolean', description: 'Keep it on this computer and upload nothing' }, name: S('A short name for this version, if the user gave one'), summary: { type: 'boolean', description: 'false to leave the one-sentence summary out. Only if the user asks for the bare link' }, lang: S('Language of the few words in front of the summary: "en" or "zh". Leave out to use the user\'s setting, which is English unless they changed it') }, ['draft'])
 ]
 async function runTool(n, a) {
   if (n === 'open_handoff') return openLink(a.link, a)
@@ -1281,7 +1281,7 @@ async function runTool(n, a) {
   if (n === 'review_handoff') return review(a.draft)
   if (n === 'ask_box') return question(a.link, a.question, { id: a.id })
   if (n === 'answer_question') return reply(a.link, a.id, a.answer, { add: a.remember })
-  if (n === 'push_handoff') return push(a.draft, { local: a.local, team: a.team, name: a.name, summary: a.summary })
+  if (n === 'push_handoff') return push(a.draft, { local: a.local, team: a.team, name: a.name, summary: a.summary, lang: a.lang })
   die(`Unknown tool ${n}`)
 }
 async function mcp() {
@@ -1312,7 +1312,8 @@ const HELP = () => L(`Code2go ${VERSION}
      --to 6  --from 3   只交出一段：到第 6 轮为止（含），从第 3 轮开始
   timeline [链接]       列出每一轮，用来决定交到哪里、从哪里接
   push <草稿>           写好交接说明和索引卡后发出，得到链接和它下面的一句话总结
-                        （只要链接：--no-summary）
+                        （只要链接：--no-summary；总结前面那几个字这一次用中文
+                        还是英文：--lang zh 或 en）
      --local            只留在这台电脑，不上传
      --days 7           几天后过期。不登录最多 30，登录后默认 90、最多 365
      --team 名字        同时放进公司或团队的项目库
@@ -1344,7 +1345,8 @@ const HELP = () => L(`Code2go ${VERSION}
      --to 6  --from 3   hand over one part: turns 3 to 6, both included
   timeline [link]       list the turns, to choose where to stop or start
   push <draft>          send it once the brief and cards are written; prints the link and a
-                        one-sentence summary under it (--no-summary for the bare link)
+                        one-sentence summary under it (--no-summary for the bare link;
+                        --lang zh or en for the words in front of it, this once)
      --local            keep it on this computer, upload nothing
      --days 7           days until it expires: 30 at most, or 365 once signed in (90 by default)
      --team NAME        also add it to a company's or team's library

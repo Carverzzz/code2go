@@ -40,7 +40,7 @@ https://code2go.up.railway.app/c/7Kq2mX9pRt4N
 Code2go summary: A glue-free joint for a 2.4 m oak bookshelf: the wedged scarf holds 60 kg; next is a trial fit.
 ```
 
-The sentence is written by the agent that did the work, on your computer; nothing is sent to a model for it. It also shows at the top of the page and in the preview a chat app draws for the link. `push --no-summary` gives the bare link. In the other agent:
+The sentence is written by the agent that did the work, on your computer; nothing is sent to a model for it. It also shows at the top of the page and in the preview a chat app draws for the link. The words in front are English by default; `code2go setup --lang zh` switches them to Chinese for good and `push --lang zh` for one link. `push --no-summary` gives the bare link. In the other agent:
 
 ```text
 @code2go https://code2go.up.railway.app/c/7Kq2mX9pRt4N
