@@ -32,7 +32,7 @@ async function copy(text) { try { await navigator.clipboard.writeText(text) } ca
 function said(b, text) { if (b.dataset.busy) return; const was = [...b.childNodes], w = b.offsetWidth; b.dataset.busy = 1; b.style.minWidth = `${w}px`; b.replaceChildren(text); setTimeout(() => { b.replaceChildren(...was); b.style.minWidth = ''; delete b.dataset.busy }, 1800) }
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('[data-copy]'); if (b) { e.preventDefault(); await copy(b.dataset.copy); said(b, b.dataset.done || document.body.dataset.copied); return }
-  const d = e.target.closest('[data-dialog]'); if (d) { $(`#${d.dataset.dialog}`)?.showModal(); return }
+  const d = e.target.closest('[data-dialog]'); if (d) { const x = $(`#${d.dataset.dialog}`); x?.showModal(); $('textarea', x)?.focus(); return }
   if (e.target.closest('[data-close]') || e.target.matches('dialog')) e.target.closest('dialog').close()
 })
 const opener = $('.opener')
@@ -62,14 +62,45 @@ if (stage) {
 if (!still && 'IntersectionObserver' in window) { // the plans draw themselves: what travels crosses over
   const go = new IntersectionObserver((all) => all.forEach(({ isIntersecting, target: x }) => { if (!isIntersecting) return; go.unobserve(x); $$('.go', x).forEach((p) => { const n = p.getTotalLength(); p.animate([{ strokeDasharray: `${n}`, strokeDashoffset: n }, { strokeDasharray: `${n}`, strokeDashoffset: 0 }], { duration: 900, easing: 'cubic-bezier(.3,0,.1,1)' }) }); $$('.moving', x).forEach((p) => p.animate([{ transform: 'translateX(-82px)' }, { transform: 'none' }], { duration: 1100, easing: 'cubic-bezier(.3,0,.1,1)' })) }), { threshold: 0.6 }); $$('.plan').forEach((x) => go.observe(x))
 }
+
+// ---------------------------------------------------------------- pasting and uploading, on the home page, at /new and at the end of a project
+const PLAIN = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', newCode = () => [...crypto.getRandomValues(new Uint32Array(4))].map((x) => PLAIN[x % PLAIN.length]).join('')
+const weigh = (n) => (n >= 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1e3))} KB`), MOST = 10e6
+const base64 = (blob) => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.slice(f.result.indexOf(',') + 1)); f.onerror = no; f.readAsDataURL(blob) })
+/** A small picture of a picture, drawn here, so the server never has to open a file. */
+async function thumb(file) {
+  if (!/^image\//.test(file.type)) return ''
+  try { const i = await createImageBitmap(file); for (const [most, q] of [[1400, 0.82], [1000, 0.75], [640, 0.7]]) { const k = Math.min(1, most / Math.max(i.width, i.height)), c = el('canvas', { width: Math.max(1, Math.round(i.width * k)), height: Math.max(1, Math.round(i.height * k)) }), g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(i, 0, 0, c.width, c.height); const d = c.toDataURL('image/jpeg', q).split(',')[1]; if (d.length < 560_000) return d } } catch {}
+  return ''
+}
+/** The files somebody picks, drops or pastes into a form. */
+function gather(form, t) {
+  const ul = $('.picked', form), input = $('input[type=file]', form), out = $('output', form); let list = []
+  const draw = () => ul.replaceChildren(...list.map((x) => { const b = el('button', { type: 'button', textContent: t.off }); b.setAttribute('aria-label', `${t.off} ${x.name}`); b.addEventListener('click', () => { list = list.filter((y) => y !== x); draw() }); return el('li', {}, el('b', { textContent: x.name }), el('small', { textContent: weigh(x.file.size) }), b) }))
+  const put = (files) => { out.textContent = ''; for (const file of files) { if (list.length >= 20 || list.reduce((a, x) => a + x.file.size, file.size) > MOST) { out.textContent = fill(t.over, { f: file.name }); continue } const base = file.name || 'file'; let name = base, n = 1; while (list.some((x) => x.name === name)) name = base.replace(/(\.[^.]*)?$/, `-${++n}$1`); list.push({ file, name }) } draw() }
+  input.addEventListener('change', () => { put([...input.files]); input.value = '' })
+  form.addEventListener('paste', (e) => { const f = [...(e.clipboardData?.files || [])]; if (f.length && !e.clipboardData.getData('text/plain')) { e.preventDefault(); put(f) } }) // a table copied from a spreadsheet also carries a picture of itself: the words win
+  const well = $('.well', form); form.addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); well.classList.add('over') } }); form.addEventListener('dragleave', (e) => { if (!form.contains(e.relatedTarget)) well.classList.remove('over') }); form.addEventListener('drop', (e) => { well.classList.remove('over'); if (e.dataTransfer.files.length) { e.preventDefault(); put([...e.dataTransfer.files]) } })
+  return { count: () => list.length, clear: () => { list = []; draw() }, pack: () => Promise.all(list.map(async ({ file, name }) => { let data; try { data = await base64(file) } catch { throw new Error(fill(t.bad, { f: name })) } return { name, data, preview: await thumb(file) } })) }
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-fresh]'); if (b) { const x = $('input', b.parentNode); x.value = newCode(); x.focus(); x.select() } })
 const paste = $('.paste')
-paste?.addEventListener('submit', async (e) => {
-  e.preventDefault(); const t = JSON.parse(paste.dataset.text), out = $('output', paste), go = $('button[type=submit]', paste), text = paste.elements.text.value
-  if (!text.trim()) { out.textContent = t.empty; paste.elements.text.focus(); return } if (text.length > 4e6) { out.textContent = t.big; return }
-  go.disabled = true; go.textContent = t.making; out.textContent = ''
-  try { const r = await fetch('/api/paste', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ title: paste.elements.title.value, text, lang: zh ? 'zh' : 'en' }) }), j = await r.json(); if (!r.ok) throw new Error(j.error); remember({ id: j.id, token: j.token, mine: true }); out.replaceChildren(`${t.made}  `, el('a', { href: j.url, textContent: j.url })); await copy(j.url) } catch (x) { out.textContent = x.message }
-  go.disabled = false; go.textContent = t.make
-})
+if (paste) {
+  const t = JSON.parse(paste.dataset.text), out = $('output', paste), go = $('button[type=submit]', paste), box = $('.locking', paste), f = paste.elements, files = gather(paste, t), handed = $('.handed')
+  const tick = () => { box.hidden = !f.lock.checked; if (f.lock.checked && !f.code.value) f.code.value = newCode() }; f.lock.addEventListener('change', tick); tick()
+  paste.addEventListener('submit', async (e) => {
+    e.preventDefault(); const text = f.text.value; if (!text.trim() && !files.count()) { out.textContent = t.empty; f.text.focus(); return } if (text.length > 4e6) { out.textContent = t.big; return }
+    go.disabled = true; go.textContent = t.making; out.textContent = ''
+    try {
+      const j = await api('POST', '/paste', { title: f.title.value, text, files: await files.pack(), days: +f.days.value, ...(f.lock.checked ? { code: f.code.value.trim() || true } : {}), lang: zh ? 'zh' : 'en' }); remember({ id: j.id, token: j.token, title: j.title, mine: true })
+      const both = j.code ? `${j.url}\n${t.line}${j.code}` : j.url, button = (cls, text, copied) => { const b = el('button', { type: 'button', className: `btn ${cls}`, textContent: text }); b.dataset.copy = copied; return b }, again = el('button', { type: 'button', className: 'plain', textContent: t.again })
+      handed.replaceChildren(el('h2', { textContent: t.made }), el('a', { className: 'to', href: j.url, textContent: j.url.replace(/^https?:\/\//, '') }), ...(j.code ? [el('p', { className: 'big-code' }, el('small', { textContent: t.code }), j.code)] : []), el('div', { className: 'row' }, button('blue', j.code ? t.copyBoth : t.copyLink, both), ...(j.code ? [button('line', t.copyLink, j.url)] : []), el('a', { className: 'btn line', href: j.url, textContent: t.open })), el('p', { className: 'dim', textContent: fill(t.until, { d: new Date(j.expires).toLocaleDateString(zh ? 'zh-CN' : 'en-US', { month: 'long', day: 'numeric' }) }) }), again)
+      again.addEventListener('click', () => { handed.hidden = true; paste.hidden = false; f.text.focus() }); paste.reset(); f.code.value = ''; files.clear(); tick(); paste.hidden = true; handed.hidden = false; $('button', handed).focus({ preventScroll: true })
+    } catch (x) { out.textContent = x.message }
+    go.disabled = false; go.textContent = t.make
+  })
+}
+$('.unlock')?.addEventListener('submit', async (e) => { e.preventDefault(); const f = e.target, out = $('output', f), b = $('button', f); b.disabled = true; out.textContent = ''; try { await api('POST', `/capsules/${f.dataset.id}/unlock`, { code: f.elements.code.value }); location.reload() } catch (x) { out.textContent = x.message; b.disabled = false; f.elements.code.select() } })
 
 // ---------------------------------------------------------------- talking to the server as this person
 const api = async (method, path, body, headers = {}) => { const r = await fetch(`/api${path}`, { method, headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers }, body: body ? JSON.stringify(body) : undefined }), j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status }); return j }
@@ -81,7 +112,7 @@ const lib = $('body.lib main')
 if (lib) {
   const { l, a, in: signed, sample } = dataOf(lib)
   // code2go projects opens this page with the list after the #, which browsers never send to a server
-  if (location.hash.startsWith('#add=')) { try { const b = atob(location.hash.slice(5).replace(/-/g, '+').replace(/_/g, '/')); for (const [id, token] of JSON.parse(decodeURIComponent(escape(b))).reverse()) if (/^[1-9A-HJ-NP-Za-km-z]{12}$/.test(id)) remember({ id, ...(token ? { token, mine: true } : {}) }) } catch {} history.replaceState(null, '', '/projects') }
+  if (location.hash.startsWith('#add=')) { try { const b = atob(location.hash.slice(5).replace(/-/g, '+').replace(/_/g, '/')); for (const [id, token, code] of JSON.parse(decodeURIComponent(escape(b))).reverse()) if (/^[1-9A-HJ-NP-Za-km-z]{12}$/.test(id)) { remember({ id, ...(token ? { token, mine: true } : {}) }); if (code) await api('POST', `/capsules/${id}/unlock`, { code }).catch(() => {}) } } catch {} history.replaceState(null, '', '/projects') }
   const dialog = $('#ask'), facts = new Map(); let place = null, profile = null
   /** A small form in a sheet. Resolves with what was typed, or null. */
   const ask = (title, lead, fields, go) => new Promise((ok) => {
@@ -90,19 +121,19 @@ if (lib) {
   })
   const tell = (...kids) => { $('.body', dialog).replaceChildren(...kids); dialog.showModal() }, oops = (x) => tell(el('h3', { textContent: x.message }))
   const twice = (b, word, fn) => b.addEventListener('click', async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = word; return } try { await fn() } catch (x) { oops(x) } })
-  async function look(list) { await Promise.all(list.filter((p) => !facts.has(p.id)).slice(0, 160).map(async (p) => { try { const r = await fetch(`/c/${p.id}/summary.json`, { headers: p.token ? { authorization: `Bearer ${p.token}` } : {} }); facts.set(p.id, r.ok ? await r.json() : null) } catch {} })) }
+  async function look(list) { await Promise.all(list.filter((p) => !facts.has(p.id)).slice(0, 160).map(async (p) => { try { const r = await fetch(`/c/${p.id}/summary.json`, { headers: p.token ? { authorization: `Bearer ${p.token}` } : {} }); facts.set(p.id, r.ok ? await r.json() : r.status === 401 ? { locked: true } : null) } catch {} })) }
   function card(p, off) {
-    const s = p.sample || facts.get(p.id), box = el('div', { className: `project${s ? '' : ' lost'}` }), days = s ? Math.floor((s.expires - Date.now()) / 864e5) : 0, cover = el('span', { className: 'cover' }), c = el('canvas', { className: 'still' }); box.dataset.find = `${s?.title || p.title || ''} ${s?.gist || ''} ${s?.agent || ''} ${p.by || ''} ${s?.machine || ''}`.toLowerCase()
+    const s = p.sample || facts.get(p.id), box = el('div', { className: `project${s ? '' : ' lost'}` }), days = s?.expires ? Math.floor((s.expires - Date.now()) / 864e5) : 0, cover = el('span', { className: 'cover' }), c = el('canvas', { className: 'still' }); box.dataset.find = `${s?.title || p.title || ''} ${s?.gist || ''} ${s?.agent || ''} ${p.by || ''} ${s?.machine || ''}`.toLowerCase()
     c.dataset.still = s?.line || ''; cover.append(c); if (s?.preview) cover.append(el('img', { src: `/c/${p.id}/p/${s.preview}`, alt: '', loading: 'lazy' })); requestAnimationFrame(() => drawing.observe(c))
-    const part = s?.part ? ` V${s.v}${s.part.name ? ` ${s.part.name}` : ''}` : '', cap = el('span', { className: 'cap' }, el('b', { textContent: `${s?.title || p.title || p.id}${part}` }), el('small', { textContent: s ? [`${s.turns} ${l.turns}`, `${s.files} ${l.files}`, s.versions ? fill(l.vers, { n: s.versions + 1 }) : '', s.agent, p.by ? fill(a.by, { n: p.by }) : '', days > 400 ? '' : days < 1 ? l.today : `${days} ${l.left}`].filter(Boolean).join(' • ') : l.gone }))
+    const part = s?.part ? ` V${s.v}${s.part.name ? ` ${s.part.name}` : ''}` : '', cap = el('span', { className: 'cap' }, el('b', { textContent: `${s?.title || p.title || p.id}${part}` }), el('small', { textContent: s?.locked ? l.locked : s ? [`${s.turns} ${l.turns}`, `${s.files} ${l.files}`, s.versions ? fill(l.vers, { n: s.versions + 1 }) : '', s.agent, p.by ? fill(a.by, { n: p.by }) : '', days > 400 ? '' : days < 1 ? l.today : `${days} ${l.left}`].filter(Boolean).join(' • ') : l.gone }))
     if (s) { const k = el('a', { href: `/c/${p.id}` }, cover, cap); k.addEventListener('click', () => { cover.style.viewTransitionName = 'drawer' }); box.append(k) } else box.append(el('div', {}, cover, cap)); if (s?.waiting) box.append(el('span', { className: 'want', textContent: fill(l.waiting, { n: s.waiting }) }))
-    const tools = el('div', { className: 'tools' }); if (s && !p.sample) { const q = el('button', { type: 'button', textContent: l.copyLink }); q.dataset.copy = `${location.origin}/c/${p.id}${s.say ? `\n${s.say}` : ''}`; tools.append(q) } if (off) tools.append(off(p, s)); box.append(tools); return box
+    const tools = el('div', { className: 'tools' }); if (s && !p.sample) { const q = el('button', { type: 'button', textContent: l.copyLink }); q.dataset.copy = `${location.origin}/c/${p.id}${s.say ? `\n${s.say}` : ''}${s.code ? `\n${l.code}${s.code}` : ''}`; tools.append(q) } if (off) tools.append(off(p, s)); box.append(tools); return box
   }
   const takeBack = (p, s) => { const b = el('button', { type: 'button', textContent: p.token && s ? l.take : l.hide }), done = async () => { store.set(store.get().filter((q) => q.id !== p.id)); if (signed) await api('DELETE', `/library/${p.id}`); mine() }; if (p.token && s) twice(b, l.sure, async () => { await fetch(`/api/capsules/${p.id}`, { method: 'DELETE', headers: { authorization: `Bearer ${p.token}` } }); facts.delete(p.id); await done() }); else b.addEventListener('click', done); return b }
   $('.rowof.sample .cards').replaceChildren(card({ id: sample.id, sample }))
   async function mine() {
     let all = store.get(); if (signed) { if (all.length) { await api('POST', '/library', { items: all }); store.set([]) } all = (await api('GET', '/library')).projects }
-    await look(all); if (place) return; for (const p of all) { const s = facts.get(p.id); if (!signed && s && p.title !== s.title) remember({ id: p.id, title: s.title }) }
+    await look(all); if (place) return; for (const p of all) { const s = facts.get(p.id); if (!signed && s?.title && p.title !== s.title) remember({ id: p.id, title: s.title }) }
     for (const [cls, list] of [['mine', all.filter((p) => p.mine)], ['got', all.filter((p) => !p.mine)]]) { const row = $(`.rowof.${cls}`); row.hidden = !list.length; $('.cards', row).replaceChildren(...list.map((p) => card(p, takeBack))) }
     $('.none').hidden = all.some((p) => p.mine); $('.sample').hidden = false; seek()
   }
@@ -155,10 +186,26 @@ if (main) {
     askbox.addEventListener('submit', async (e) => { e.preventDefault(); const b = $('button', askbox), out = $('output', askbox); b.disabled = true; out.textContent = t.boxThinking; try { const r = await fetch(`/api/capsules/${cap0.id}/questions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ q: askbox.elements.q.value.trim(), from: askbox.elements.from.value.trim() }) }), x = await r.json(); if (!r.ok) throw new Error(x.error); try { localStorage.setItem(key, JSON.stringify([...own(), x.qid].slice(-100))) } catch {} draw(x); askbox.elements.q.value = ''; out.textContent = '' } catch (x) { out.textContent = x.message } b.disabled = false })
     look(); setInterval(look, 20_000)
   }
-  const cap = JSON.parse(main.dataset.cap), T = cap.t, reader = $('#reader'), asker = $('#asker'), work = $('.work'), bar = $('.bar'); if (!cap.example) remember({ id: cap.id, title: cap.title })
+  const cap = JSON.parse(main.dataset.cap), T = cap.t, reader = $('#reader'), asker = $('#asker'), adder = $('.adding'), locks = $('.locks'), work = $('.work'), bar = $('.bar'); if (!cap.example) remember({ id: cap.id, title: cap.title })
   let token = store.get().find((p) => p.id === cap.id)?.token || null // only whoever handed this over has one
+  // what people add at the end, and the code: both change what the server holds, so the page is read again
+  const added = { get: () => { try { return JSON.parse(localStorage.getItem('code2go.notes') || '{}') } catch { return {} } }, set: (x) => { try { localStorage.setItem('code2go.notes', JSON.stringify(x)) } catch {} } }, again = (hash) => { history.replaceState(null, '', `${location.pathname}${hash}`); location.reload() }
+  if (adder) {
+    const t = JSON.parse(adder.dataset.text), out = $('output', adder), go = $('button[type=submit]', adder), f = adder.elements, files = gather(adder, t); try { f.from.value = localStorage.getItem('code2go.me') || '' } catch {}
+    adder.addEventListener('submit', async (e) => {
+      e.preventDefault(); if (!f.text.value.trim() && !files.count()) { out.textContent = t.empty; f.text.focus(); return } go.disabled = true; go.textContent = t.making; out.textContent = ''; try { localStorage.setItem('code2go.me', f.from.value.trim()) } catch {}
+      try { const r = await api('POST', `/capsules/${cap.id}/notes`, { text: f.text.value, from: f.from.value.trim(), files: await files.pack() }); added.set({ ...added.get(), [`${cap.id}/${r.note}`]: r.token }); f.text.value = ''; again(`#U${r.n}`) } catch (x) { out.textContent = x.message; go.disabled = false; go.textContent = t.go }
+    })
+  }
+  if (locks) {
+    const out = $('output', locks), set = async (code) => { out.textContent = ''; try { await api('PUT', `/capsules/${cap.id}/lock`, { code }, { authorization: `Bearer ${token}` }); again('') } catch (x) { out.textContent = x.message } }; locks.elements.code.value = newCode()
+    locks.addEventListener('submit', (e) => { e.preventDefault(); set(locks.elements.code.value.trim() || true) }); $('[data-unlock]', locks)?.addEventListener('click', () => set(null))
+  }
+  /** What only the owner, or whoever wrote it, may touch. */
+  const mayTouch = () => { const li = $('.lock'); if (li && token) { li.hidden = false; $('button', li).hidden = false } const mine = added.get(); $$('[data-unnote]').forEach((b) => { b.hidden = !(token || mine[`${cap.id}/${b.dataset.unnote}`]) }) }; mayTouch()
+  $$('[data-unnote]').forEach((b) => b.addEventListener('click', async () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = T.sure; return } const k = `${cap.id}/${b.dataset.unnote}`, all = added.get(); try { await api('DELETE', `/capsules/${cap.id}/notes/${b.dataset.unnote}`, undefined, { authorization: `Bearer ${all[k] || token}` }); delete all[k]; added.set(all); again('') } catch (x) { b.textContent = x.message } }))
   // signed in: the same project can also live in a company's or a team's library
-  const putin = $('.putin'); if (putin) { const a = JSON.parse(putin.dataset.a); api('POST', '/library', { items: [{ id: cap.id, title: cap.title }] }).then(() => { store.set(store.get().filter((p) => p.id !== cap.id)); api('GET', '/library').then(({ projects }) => { token ||= projects.find((p) => p.id === cap.id)?.token || null; show?.() }).catch(() => {}); return api('GET', '/me') }).then(({ me }) => { const list = me.spaces.flatMap((o) => [[`${o.id}/`, o.name], ...o.teams.map((t) => [`${o.id}/${t.id}`, `${o.name} / ${t.name}`])]); if (!list.length) return; const sel = $('select', putin), out = $('output', putin); sel.replaceChildren(el('option', { value: '', textContent: a.none }), ...list.map(([value, textContent]) => el('option', { value, textContent }))); putin.hidden = false; sel.addEventListener('change', async () => { if (!sel.value) { out.textContent = ''; return } const [o, t] = sel.value.split('/'); try { await api('POST', `/orgs/${o}/projects`, { id: cap.id, team: t || null }); out.textContent = fill(a.done, { t: sel.selectedOptions[0].textContent }) } catch (y) { out.textContent = y.message } }) }).catch(() => {}) }
+  const putin = $('.putin'); if (putin) { const a = JSON.parse(putin.dataset.a); api('POST', '/library', { items: [{ id: cap.id, title: cap.title }] }).then(() => { store.set(store.get().filter((p) => p.id !== cap.id)); api('GET', '/library').then(({ projects }) => { token ||= projects.find((p) => p.id === cap.id)?.token || null; mayTouch(); show?.() }).catch(() => {}); return api('GET', '/me') }).then(({ me }) => { const list = me.spaces.flatMap((o) => [[`${o.id}/`, o.name], ...o.teams.map((t) => [`${o.id}/${t.id}`, `${o.name} / ${t.name}`])]); if (!list.length) return; const sel = $('select', putin), out = $('output', putin); sel.replaceChildren(el('option', { value: '', textContent: a.none }), ...list.map(([value, textContent]) => el('option', { value, textContent }))); putin.hidden = false; sel.addEventListener('change', async () => { if (!sel.value) { out.textContent = ''; return } const [o, t] = sel.value.split('/'); try { await api('POST', `/orgs/${o}/projects`, { id: cap.id, team: t || null }); out.textContent = fill(a.done, { t: sel.selectedOptions[0].textContent }) } catch (y) { out.textContent = y.message } }) }).catch(() => {}) }
   const brief = $('.brief .text'), fold = $('.fold'); if (brief && brief.scrollHeight > 420) { fold.hidden = false; brief.classList.add('folded'); fold.addEventListener('click', () => { const f = brief.classList.toggle('folded'); fold.textContent = f ? fold.dataset.moreText : fold.dataset.lessText }) }
   const tab = (t) => { work.dataset.show = t; $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === t)) }; if ($('.tabs')) tab('talk'); $$('[data-tab]').forEach((b) => b.addEventListener('click', () => tab(b.dataset.tab)))
   const flash = (x) => { x.classList.add('lit'); setTimeout(() => x.classList.remove('lit'), 2000) }
@@ -171,10 +218,10 @@ if (main) {
 
   // ---- the timeline, the conversation, the assets and the bar below all show one choice: from where, to where
   const stage = $('.drawer'), blocks = $$('#talk [data-i]'), turns = $$('.turn'), tiles = $$('.asset').map((x) => [x, x.dataset.at ? x.dataset.at.split(',').map(Number) : []]), out = $('output', bar), make = $('.new', bar), have = $('.have', bar); let D = null, list = [], show = null
-  const agentText = (url) => (zh ? `@code2go ${url}\n\n（没有装 Code2go 的话，直接读这个链接：${url}.md ，然后接着做。）` : `@code2go ${url}\n\n(If Code2go is not installed, read ${url}.md and carry on from there.)`)
+  const c = cap.code, q = c ? `?code=${encodeURIComponent(c)}` : '', agentText = (url) => (zh ? `@code2go ${url}${c ? `\n${cap.codeLine}` : ''}\n\n（没有装 Code2go 的话，直接读这个链接：${url}.md${q} ，然后接着做。）` : `@code2go ${url}${c ? `\n${cap.codeLine}` : ''}\n\n(If Code2go is not installed, read ${url}.md${q} and carry on from there.)`)
   const own = { id: cap.id, v: cap.v, url: cap.url, self: true }, current = () => (!D || (D.from === 0 && D.to === D.n) ? own : list.find((v) => v.id && v.from === D.from && v.to === D.to) || null)
   $('[data-agent]', bar).addEventListener('click', async (e) => { const v = current(), b = e.currentTarget; if (!v) return; await copy(agentText(v.url || `${location.origin}/c/${v.id}`)); said(b, T.done) })
-  $('[data-link]', bar).addEventListener('click', async (e) => { const v = current(), b = e.currentTarget; if (!v) return; const line = v.self ? cap.say : ''; await copy(`${v.url || `${location.origin}/c/${v.id}`}${line ? `\n${line}` : ''}`); said(b, document.body.dataset.copied) })
+  $('[data-link]', bar).addEventListener('click', async (e) => { const v = current(), b = e.currentTarget; if (!v) return; const line = v.self ? cap.say : ''; await copy(`${v.url || `${location.origin}/c/${v.id}`}${line ? `\n${line}` : ''}${c ? `\n${cap.codeLine}` : ''}`); said(b, c ? T.copied2 : document.body.dataset.copied) })
   if (stage) {
     const { line: d, words } = dataOf(stage); list = d.v
     D = new Drawer(stage, d, { ...words, pics }, { range: () => show(), read: (i) => { const t = [...blocks].reverse().find((x) => +x.dataset.i <= i); if (t) reveal(t) }, step: (i) => { const s = stepAt(i); return s ? s.textContent : '' } })
@@ -214,7 +261,7 @@ if (main) {
     e.preventDefault(); const from = $('#ask-who').value.trim(), note = $('#ask-why').value.trim(), a = asker.dataset, out = $('.one output', asker); try { localStorage.setItem('code2go.me', from) } catch {}
     try {
       const j = await api('POST', `/capsules/${cap.id}/requests`, { file: a.file, from, note }); a.page = j.page
-      const o = cap.owner.name || '', text = fill(T.msg, { o: o ? ` ${o}` : '', t: cap.title, f: a.name, s: a.size, y: note || '–', p: j.page }), mail = $('[data-mail]', asker); $('.two-step h3', asker).textContent = fill(T.ready, { o: o || '…' }); $('.msg', asker).textContent = text
+      const o = cap.owner.name || '', text = fill(T.msg, { o: o ? ` ${o}` : '', t: cap.title, f: a.name, s: a.size, y: note || '–', p: `${j.page}${cap.code ? `\n${cap.codeLine}` : ''}` }), mail = $('[data-mail]', asker); $('.two-step h3', asker).textContent = fill(T.ready, { o: o || '…' }); $('.msg', asker).textContent = text
       mail.href = `mailto:${/@/.test(cap.owner.contact || '') ? encodeURIComponent(cap.owner.contact).replace('%40', '@') : ''}?subject=${encodeURIComponent(fill(T.mailSub, { f: a.name }))}&body=${encodeURIComponent(text)}`; $('.one', asker).hidden = true; $('.two-step', asker).hidden = false
     } catch (x) { out.textContent = x.message }
   })

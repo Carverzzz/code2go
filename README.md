@@ -74,6 +74,25 @@ Every hand-off opens as a timeline. Each standing sheet is a message, each slip 
 
 In an agent: `@code2go up to turn 6`.
 
+## Adding to it
+
+The timeline ends in a plus. Press it to add a remark, paste text or a screenshot, or drop in small files (10 MB at a time, 25 MB per link). What you add becomes the last turn, and the next agent reads it as "Added later". Anyone who can open the link can add; only whoever added something, or the owner of the link, can take it away.
+
+## A link without an agent
+
+Sometimes it is one paragraph or one file that has to reach another person or another computer. [Paste it on the page](https://code2go.up.railway.app/new) and you get a link that deletes itself, after 7 days unless you choose otherwise. No account, no agent.
+
+## An access code
+
+Links open for anyone who has them. When that is not enough, ask for a code: `@code2go with a code`, `push --code`, or the box on the paste page. It is four random letters and digits, or one of your own, and the owner can add, change or remove it later on the page.
+
+```text
+https://code2go.up.railway.app/c/7Kq2mX9pRt4N
+Access code: 7K4M
+```
+
+The capsule is then encrypted with a key made from the link and the code together. The server does not store the code, so a forgotten one cannot be recovered, and after 30 different wrong codes in a day the link stops accepting new ones until the next. In a tool: `open LINK --code 7K4M`. An agent without the tool adds `?code=7K4M` to the address.
+
 ## Sharing less
 
 Sometimes the work should travel and some of what is in it should not.
@@ -148,7 +167,8 @@ Run one instance only: the data lives on local disk. Point the tool at your serv
 
 ## What it does and does not protect
 
-- **A link is a key.** Anyone who has it can read what it holds. The server derives each capsule's folder name and encryption key from the link ID and does not store the ID, so its disk alone reveals nothing. The server can read a capsule while a request presenting the link is being served.
+- **A link is a key.** Anyone who has it can read what it holds, and add to its end, unless it asks for an access code. The server derives each capsule's folder name and encryption key from the link ID and does not store the ID, so its disk alone reveals nothing. The server can read a capsule while a request presenting the link is being served.
+- **An access code is a second key, not a vault.** It stops someone who only has the link. Four characters hold because guesses are limited; against someone who has both the link and the server's disk, choose a longer code.
 - **Account data is different.** Your list of projects, companies and teams is encrypted with a key the server makes for itself, so whoever runs the server can read it.
 - **Secrets are stripped, not guaranteed gone.** Keys and tokens with a known shape are removed before anything is uploaded. Do not rely on this for a password typed in plain prose.
 - **Hiding is as good as the list.** The tool recognises fixed shapes; names and amounts depend on the agent finding every spelling. That is why the review step exists.
@@ -161,7 +181,7 @@ Run one instance only: the data lives on local disk. Point the tool at your serv
 npm test
 ```
 
-Twenty tests start a real server and drive the real tool through hand-offs between two home folders, including what must never travel. They use only Node's built-in test runner.
+The tests start a real server and drive the real tool through hand-offs between two home folders, including what must never travel. They use only Node's built-in test runner.
 
 | Path | What is there |
 |---|---|

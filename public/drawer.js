@@ -10,7 +10,7 @@ const tallness = ([k, len]) => (k === USER ? 62 + 64 * root2(len, 600) : k === A
 export class Drawer {
   /** `d` is what strip() makes on the server; `t` holds the words; `on.range(from, to)` hears every new choice. */
   constructor(box, d, t, on = {}) {
-    Object.assign(this, { box, d, t, on, n: d.e.length, c: box.querySelector('canvas'), note: box.querySelector('.note'), from: 0, to: d.e.length, mu: 0, aim: 0, open: 0, want: 0, pin: null, act: -1, shown: '', frame: 0 })
+    Object.assign(this, { box, d, t, on, n: d.e.length, c: box.querySelector('canvas'), plus: box.querySelector('.plus'), note: box.querySelector('.note'), from: 0, to: d.e.length, mu: 0, aim: 0, open: 0, want: 0, pin: null, act: -1, shown: '', frame: 0 })
     this.g = this.c.getContext('2d'); const { e } = d, n = this.n
     this.msg = []; e.forEach((x, i) => { if (x[0] < 2) this.msg.push(i) })
     this.turns = []; e.forEach((x, i) => { if (x[0] === USER) { if (this.turns.length) this.turns.at(-1).to = i; this.turns.push({ n: x[3], from: i, to: n }) } })
@@ -56,7 +56,7 @@ export class Drawer {
   // ---------------------------------------------------------------- where every sheet stands
   size() {
     const r = this.box.getBoundingClientRect(); if (!r.width) return; const s = getComputedStyle(this.box), px = (k) => parseFloat(s.getPropertyValue(k)) || 0, dpr = Math.min(2, devicePixelRatio || 1)
-    this.W = r.width; this.HH = r.height; this.floor = this.grips.from.offsetHeight; this.pad = px('--pad') || 22; this.wide = this.W - this.pad * 2 - 16; this.c.width = Math.round(this.W * dpr); this.c.height = Math.round(this.HH * dpr); this.g.setTransform(dpr, 0, 0, dpr, 0, 0); this.unit = this.wide / this.base.reduce((a, x) => a + x, 0); this.draw()
+    this.W = r.width; this.HH = r.height; this.floor = this.grips.from.offsetHeight; this.pad = px('--pad') || 22; this.wide = this.W - this.pad * 2 - (this.plus ? 78 : 16); this.c.width = Math.round(this.W * dpr); this.c.height = Math.round(this.HH * dpr); this.g.setTransform(dpr, 0, 0, dpr, 0, 0); this.unit = this.wide / this.base.reduce((a, x) => a + x, 0); this.draw()
   }
   lay(mu, a) {
     const { n, base, own, gap, X, K, unit, wide, d } = this; let fixed = 0, loose = 0; const T = this.T ||= new Float32Array(n)
@@ -110,6 +110,7 @@ export class Drawer {
   fit(F, act) {
     const { xa, xb, W, X, n } = this
     for (const [k, x] of [['from', xa], ['to', xb]]) { const b = this.grips[k], lab = b.lastChild, w = lab.offsetWidth; b.style.transform = `translateX(${clamp(x, 0, W).toFixed(1)}px)`; b.classList.toggle('flip', k === 'to' ? x + w + 10 > W : x - w - 10 > 0) }
+    if (this.plus) this.plus.style.transform = `translate(${(W - 62).toFixed(1)}px, ${(F - 104).toFixed(1)}px)` // the empty sheet at the end, for whoever wants to add one
     for (const v of this.vers) { const a = v.from <= 0 ? 8 : X[v.from], z = v.to >= n ? W - 8 : X[v.to] - 5, mine = v.from === this.from && v.to === this.to; v.el.style.transform = `translateX(${a.toFixed(1)}px)`; v.el.style.width = `${Math.max(2, z - a).toFixed(1)}px`; v.el.classList.toggle('mine', mine); v.el.setAttribute('aria-pressed', mine); v.el.classList.toggle('tuck', W - a < 190) }
     const q = this.note, show = act >= 0 && this.want > 0; q.classList.toggle('on', show); if (show) { const w = q.offsetWidth, x = X[act]; q.style.transform = `translateX(${clamp(x - 26, 10, Math.max(10, W - w - 10)).toFixed(1)}px)`; const top = F - this.H[act] - 34, y = F - 150; const g = this.g; g.strokeStyle = '#fff'; g.lineWidth = 1; g.beginPath(); g.moveTo(x + 0.5, Math.min(top, F - 60)); g.lineTo(x + 0.5, y - 4); if (top > y) g.stroke() }
   }
