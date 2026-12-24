@@ -467,6 +467,16 @@ test('a link from the page alone: words, files, or both, with a code if wanted',
   for (const l of ['en', 'zh']) { const t = await (await fetch(`${AT}/new?lang=${l}`, { headers: browser })).text(); assert.match(t, l === 'zh' ? /要提取码才能打开/ : /access code/i) }
 })
 
+test('the tool: a link pasted on the page opens without blanks where a computer and an owner would be', async () => {
+  const b64 = (x) => Buffer.from(x).toString('base64'), files = [{ name: 'map.txt', data: b64('turn left') }, { name: 'a.zip', data: b64('PK\x03\x04') }], open = async (x) => cli(B, 'open', (await (await post('/api/paste', x)).json()).url)
+  const blank = /""|「」|undefined|null|owned by|主人是|send it to|发给|\bAgent: *$|助手：$/m
+  const en = await open({ text: 'Meet at 7', files, lang: 'en' }), zh = await open({ text: '七点见', files, lang: 'zh' }), only = await open({ text: '', files, lang: 'en' }), chat = await open({ text: 'You said:\nbuild a shelf\n\nChatGPT said:\nuse oak', lang: 'en' })
+  for (const t of [en, zh, only, chat]) assert.doesNotMatch(t, blank)
+  assert.match(en, /Someone pasted this[\s\S]*Source: pasted on the web\.[\s\S]*## What was pasted\nMeet at 7[\s\S]*Every file came with the link/); assert.match(zh, /有人直接贴上来[\s\S]*来自：网页粘贴。[\s\S]*## 贴上来的内容\n七点见/); assert.match(only, /No words, only files/)
+  assert.match(chat, /Another agent's working record[\s\S]*Source: web chat\.[\s\S]*User: build a shelf\nAgent: use oak/)
+  const own = await cli(B, 'open', (await (await post('/api/capsules', capsule())).json()).url); assert.match(own, /From Claude Code, on "Mac", owned by Ann <ann@example\.com>\.[\s\S]*send it to Ann/, 'a real hand-off still says whose it is')
+})
+
 test('the tool: a code goes out with the link, is remembered, and additions reach the next agent and the maker\'s own', async () => {
   const at = (i) => new Date(Date.parse('2026-12-02T00:00:00Z') + i * 60_000).toISOString(), file = path.join(TMP, 'coded.jsonl'); fs.writeFileSync(file, [{ type: 'user', message: { role: 'user', content: 'Plan the coded trip' } }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Planned.' }] } }, { type: 'user', message: { role: 'user', content: 'Shorter' } }, { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Shortened.' }] } }].map((x, i) => JSON.stringify({ timestamp: at(i), cwd: WORK, ...x })).join('\n'))
   const draft = async () => (await cli(A, 'prepare', '--session', file)).match(/push "([^"]+)"/)[1], sent = await cli(A, 'push', await draft(), '--code'), url = sent.match(/http\S+/)[0], code = sent.match(/Access code: (\w{4})/)[1]

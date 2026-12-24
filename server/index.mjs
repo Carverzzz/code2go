@@ -78,7 +78,7 @@ async function mcp(req, res) {
   if (req.method !== 'POST') return send(req, res, 405, 'text/plain', 'POST only', { allow: 'POST' })
   const m = await bodyJson(req, 400_000), reply = (result) => json(req, res, 200, { jsonrpc: '2.0', id: m.id, result }), tell = (t, isError) => reply({ content: [{ type: 'text', text: t }], ...(isError ? { isError } : {}) })
   if (m.id === undefined) return send(req, res, 202, 'text/plain', '')
-  if (m.method === 'initialize') return reply({ protocolVersion: typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'code2go', title: 'Code2go', version: '0.4.0' } })
+  if (m.method === 'initialize') return reply({ protocolVersion: typeof m.params?.protocolVersion === 'string' ? m.params.protocolVersion : '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'code2go', title: 'Code2go', version: '0.4.1' } })
   if (m.method === 'ping') return reply({})
   if (m.method === 'tools/list') return reply({ tools: TOOLS })
   if (m.method !== 'tools/call') return json(req, res, 200, { jsonrpc: '2.0', id: m.id, error: { code: -32601, message: 'Unknown method' } })
